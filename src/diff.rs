@@ -19,7 +19,7 @@ use edom_api::here;
 use edom_api::transient::{Arg, Group, Menu};
 use edom_api::Command;
 use edom_api::Ed;
-use edom_api::{AfterPrompt, Candidate, Prompt, BAD_INPUT};
+use edom_api::{AfterPrompt, Candidate, PathCompletion, Prompt, BAD_INPUT};
 use edom_vc::diff::{self as vcdiff, file_sections};
 use edom_vc::diffview::{self, count, leave_visual, VisitHow};
 use edom_vc::section::{Area, Line, Section, Thing};
@@ -652,11 +652,13 @@ fn paths(ed: &mut Ed, buffer: BufferId) -> Result<(), WireError> {
     let repo = repo_for(ed, buffer)?;
     let args = args_for(ed, &repo);
     let start = format!("{}/", repo.display());
+    let repo_dir = repo.clone();
     let first = Prompt::call("First file: ", move |ed, a| {
         let a = file_answer(&repo, a)?;
         let start = format!("{}/", repo.display());
         let repo = repo.clone();
         let args = args.clone();
+        let dir = repo.clone();
         let second = Prompt::call("Second file: ", move |ed, b| {
             let b = file_answer(&repo, b)?;
             show(
@@ -667,10 +669,15 @@ fn paths(ed: &mut Ed, buffer: BufferId) -> Result<(), WireError> {
             )?;
             Ok(AfterPrompt::Done)
         })
+        .keep_order()
+        .completion(PathCompletion { dir })
         .initial_input(start);
         ed.prompt(second)?;
         Ok(AfterPrompt::Done)
     })
+    // File names, as read-file-name reads them: they complete and are annotated.
+    .keep_order()
+    .completion(PathCompletion { dir: repo_dir })
     .initial_input(start);
     ed.prompt(first)
 }
